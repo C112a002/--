@@ -1121,6 +1121,468 @@ body .pixel-hint{margin-top:7px;line-height:1.6}
 </script>
 
 <script>
+/* 索洛夫製圖所 v2.3 — 收納列表分組、修圖工作室、點陣⇄向量一鍵轉換 */
+(async function(){
+ await (window.solovReady||Promise.resolve());
+ const A=window.solovAPI;if(!A)return;
+ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+ const canvas=A.canvas,sidebar=$('.sidebar');
+ const toast=t=>{if(window.solovAdvanced&&window.solovAdvanced.toast)window.solovAdvanced.toast(t)};
+ const download=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+ const docName=()=>((document.getElementById('documentName').value||'').trim()||'索洛夫作品').replace(/[\\/:*?"<>|]/g,'-');
+ const clamp=v=>Math.max(0,Math.min(255,v));
+
+ const style=document.createElement('style');style.textContent=`
+ .group-bar{display:flex;gap:4px;align-items:center}
+ .group-bar span{flex:1;font-size:9px;color:#92968e;letter-spacing:.08em}
+ .group-bar button{min-height:26px;border:1px solid var(--line);border-radius:5px;background:#fffefa;color:#535a51;font-size:10px;padding:2px 8px;cursor:pointer}
+ details.group{border-top:1px solid var(--line);padding-top:9px;min-width:0}
+ details.group:first-of-type{border-top:0;padding-top:0}
+ details.group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
+  font-size:10px;letter-spacing:.13em;color:#6d7268;font-weight:650;padding:3px 1px;user-select:none}
+ details.group>summary::-webkit-details-marker{display:none}
+ details.group>summary::before{content:'▸';font-size:10px;color:var(--green);transition:transform .15s}
+ details.group[open]>summary::before{transform:rotate(90deg)}
+ details.group>summary .group-count{margin-left:auto;font-size:9px;color:#a4a49c;letter-spacing:0;font-weight:400}
+ details.group>.group-body{padding-top:7px;display:flex;flex-direction:column;gap:9px}
+ details.group>.group-body>.group-title,details.group>.group-body>h2{display:none}
+ details.subgroup{border:1px solid var(--line);border-radius:7px;padding:0 9px;background:#fbfaf6}
+ details.subgroup>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;
+  font-size:10px;color:#535a51;font-weight:600;padding:8px 0;user-select:none}
+ details.subgroup>summary::-webkit-details-marker{display:none}
+ details.subgroup>summary::before{content:'▸';color:var(--green);transition:transform .15s}
+ details.subgroup[open]>summary::before{transform:rotate(90deg)}
+ details.subgroup>.subgroup-body{padding:2px 0 9px;display:flex;flex-direction:column;gap:6px}
+ .dark-mode details.subgroup{background:#2b312d}
+ .dark-mode .group-bar button{background:#2b312d;color:#e5e7df}
+ .ph-sliders{display:flex;flex-direction:column;gap:2px}
+ .ph-slider{display:grid;grid-template-columns:52px 1fr 30px;align-items:center;gap:6px;font-size:10px;color:#74796f;min-height:24px}
+ .ph-slider input{width:100%;accent-color:var(--green);height:3px;cursor:pointer}
+ .ph-slider output{text-align:right;font-variant-numeric:tabular-nums;color:#535a51}
+ .ph-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .ph-actions-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .ph-actions button,.ph-actions-3 button,.ph-main{min-height:32px;border:1px solid var(--line);border-radius:5px;background:#fffefa;color:#535a51;font-size:10px;padding:3px;cursor:pointer}
+ .ph-main{width:100%;background:#eef4ec;border-color:#b9ccba;color:#315c48;font-weight:650;min-height:38px;font-size:11px}
+ .ph-main:hover{background:var(--green);color:#fff}
+ .ph-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+ .ph-controls label{font-size:10px;color:#74796f;display:flex;flex-direction:column;gap:4px;min-width:0}
+ .ph-controls select{min-height:31px;width:100%;min-width:0;border:1px solid var(--line);border-radius:5px;background:#fffefa;padding:4px 6px;color:#50574f;font-size:10px}
+ .ph-note{font-size:9px;color:#9a9a91;line-height:1.6}
+ .ph-preview{display:none;border:1px solid var(--line);border-radius:7px;padding:8px;background:repeating-conic-gradient(#e8e8e2 0 25%,#f7f7f2 0 50%) 0 0/14px 14px;text-align:center}
+ .ph-preview img,.ph-preview svg{max-width:100%;max-height:220px}
+ .ph-stats{font-size:9px;color:#74796f;margin-top:5px;line-height:1.6}
+ .dark-mode .ph-actions button,.dark-mode .ph-actions-3 button,.dark-mode .ph-controls select{background:#2b312d;color:#e5e7df}
+ @media(max-width:820px){.sidebar details.group{grid-column:1/-1}
+  .ph-actions button,.ph-actions-3 button{min-height:40px}.ph-slider{min-height:30px}}
+ `;document.head.append(style);
+
+ /* ================= 修圖工作室 ================= */
+ const photoSection=document.createElement('section');photoSection.className='photo-section';
+ const SLIDERS=[['exposure','曝光'],['highlights','高光'],['shadows','陰影'],['temp','色溫'],['tint','色調'],['vibrance','自然飽和'],['clarity','清晰度'],['vignette','暗角'],['grain','顆粒'],['fade','褪色']];
+ photoSection.innerHTML=`
+ <h2>修圖 PHOTO</h2>
+ <div class="ph-actions">
+  <button type="button" id="phEnhance">✦ 一鍵增強</button>
+  <button type="button" id="phWhiteBalance">自動白平衡</button>
+  <button type="button" id="phEqualize">直方圖均衡</button>
+  <button type="button" id="phAutoLevels">自動色階</button>
+ </div>
+ <div class="ph-sliders">${SLIDERS.map(([k,n])=>`
+  <label class="ph-slider"><span>${n}</span><input type="range" id="ph-${k}" min="-100" max="100" value="0"><output id="ph-${k}-v">0</output></label>`).join('')}
+ </div>
+ <div class="ph-actions">
+  <button type="button" id="phApply">套用調整</button>
+  <button type="button" id="phReset">重置滑桿</button>
+ </div>
+ <div class="pixel-subtitle">風格與效果</div>
+ <div class="ph-actions-3">
+  ${[['gray','黑白'],['sepia','復古'],['invert','反轉色'],['posterize','海報化'],['threshold','閾值黑白'],['edge','邊緣偵測'],['emboss','浮雕'],['sharpen','銳化'],['denoise','降噪'],['blur','模糊'],['mosaic','馬賽克'],['border','加邊框']].map(([k,n])=>`<button type="button" data-ph-effect="${k}">${n}</button>`).join('')}
+ </div>
+ <div class="pixel-subtitle">裁切與尺寸（整張畫布）</div>
+ <div class="ph-actions-3">
+  ${[['1:1','1:1'],['4:3','4:3'],['3:2','3:2'],['16:9','16:9'],['9:16','9:16'],['3:4','3:4']].map(([k,n])=>`<button type="button" data-ph-crop="${k}">裁切 ${n}</button>`).join('')}
+ </div>
+ <div class="ph-actions">
+  <button type="button" id="phRotateL">向左旋轉 90°</button>
+  <button type="button" id="phRotateR">向右旋轉 90°</button>
+  <button type="button" id="phScaleDown">縮小 50%</button>
+  <button type="button" id="phScaleUp">放大 200%</button>
+ </div>
+ <div class="ph-note">修圖作用於目前圖層；裁切／旋轉／尺寸作用於整張畫布。滑桿先即時預覽，按「套用調整」才寫入（可用復原回復）。</div>`;
+
+ /* ================= 點陣 ⇄ 向量轉換 ================= */
+ const convertSection=document.createElement('section');convertSection.className='convert-section';
+ convertSection.innerHTML=`
+ <h2>點陣 ⇄ 向量 CONVERT</h2>
+ <div class="ph-controls">
+  <label>描圖色數<select id="cvColors"><option value="4">4 色</option><option value="8">8 色</option><option value="16" selected>16 色</option><option value="32">32 色</option><option value="64">64 色</option></select></label>
+  <label>描圖精度<select id="cvDetail"><option value="128">快速 128</option><option value="256" selected>標準 256</option><option value="512">精細 512</option></select></label>
+  <label>路徑平滑<select id="cvSmooth"><option value="0">無（像素邊）</option><option value="0.7" selected>平滑</option><option value="1.6">更平滑</option><option value="3">極簡</option></select></label>
+  <label>向量輸出寬度<select id="cvOutWidth"><option value="512">512 px</option><option value="1024" selected>1024 px</option><option value="2048">2048 px</option><option value="4096">4096 px</option></select></label>
+ </div>
+ <button type="button" class="ph-main" id="cvToVector">點陣圖 → 向量圖（描圖轉 SVG）</button>
+ <div class="ph-actions">
+  <button type="button" id="cvCopySvg">複製 SVG 程式碼</button>
+  <button type="button" id="cvSvgToLayer">SVG 匯入目前圖層</button>
+ </div>
+ <button type="button" class="ph-main" id="cvToRaster">向量圖 → 點陣圖（SVG 轉 PNG）</button>
+ <input type="file" id="cvSvgFile" accept=".svg,image/svg+xml" style="display:none">
+ <div class="ph-actions">
+  <button type="button" id="cvRasterToLayer">SVG 轉入目前圖層</button>
+  <button type="button" id="cvPasteSvg">貼上 SVG 程式碼轉換</button>
+ </div>
+ <div class="ph-preview" id="cvPreview"></div>
+ <div class="ph-stats" id="cvStats"></div>
+ <div class="ph-note">點陣轉向量會先量化顏色再描出輪廓路徑，適合標誌、插畫、像素畫；照片建議用較多色數與精細精度。向量轉點陣可選 SVG 檔案，依輸出寬度渲染成 PNG。</div>`;
+
+ const tip=$('.tip',sidebar),advSection=$('.advanced-section',sidebar);
+ sidebar.insertBefore(photoSection,advSection||tip||null);
+ sidebar.insertBefore(convertSection,advSection||tip||null);
+
+ /* ---------- 修圖核心 ---------- */
+ function layerImageData(){try{return A.active.ctx.getImageData(0,0,A.artW,A.artH)}catch(e){toast('目前瀏覽器無法讀取畫布像素');return null}}
+ function putLayerImageData(im){const ctx=A.active.ctx;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(im,0,0);ctx.restore();A.render();A.persist()}
+ function editLayer(fn,label){if(A.active.locked){toast('目前圖層已鎖定');return}
+  const im=layerImageData();if(!im)return;A.save();fn(im.data,im.width,im.height);putLayerImageData(im);if(label)toast(label)}
+ function convolve(data,w,h,kernel,divisor=1,offset=0){
+  const src=new Uint8ClampedArray(data),k=Math.sqrt(kernel.length),half=Math.floor(k/2);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,g=0,b=0;
+   for(let ky=0;ky<k;ky++)for(let kx=0;kx<k;kx++){
+    const sx=Math.max(0,Math.min(w-1,x+kx-half)),sy=Math.max(0,Math.min(h-1,y+ky-half));
+    const i=(sy*w+sx)*4,weight=kernel[ky*k+kx];
+    r+=src[i]*weight;g+=src[i+1]*weight;b+=src[i+2]*weight}
+   const o=(y*w+x)*4;data[o]=clamp(r/divisor+offset);data[o+1]=clamp(g/divisor+offset);data[o+2]=clamp(b/divisor+offset)}}
+ function blurData(data,w,h,radius){
+  const src=new Uint8ClampedArray(data),tmp=new Uint8ClampedArray(data.length);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,g=0,b=0,a=0,n=0;
+   for(let dx=-radius;dx<=radius;dx++){const sx=Math.max(0,Math.min(w-1,x+dx)),i=(y*w+sx)*4;
+    r+=src[i];g+=src[i+1];b+=src[i+2];a+=src[i+3];n++}
+   const o=(y*w+x)*4;tmp[o]=r/n;tmp[o+1]=g/n;tmp[o+2]=b/n;tmp[o+3]=a/n}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,g=0,b=0,a=0,n=0;
+   for(let dy=-radius;dy<=radius;dy++){const sy=Math.max(0,Math.min(h-1,y+dy)),i=(sy*w+x)*4;
+    r+=tmp[i];g+=tmp[i+1];b+=tmp[i+2];a+=tmp[i+3];n++}
+   const o=(y*w+x)*4;data[o]=r/n;data[o+1]=g/n;data[o+2]=b/n;data[o+3]=a/n}}
+ function applyAdjustments(data,w,h,p){
+  const expMul=Math.pow(2,(p.exposure||0)/100);
+  let blurred=null;
+  if(p.clarity){blurred=new Uint8ClampedArray(data);blurData(blurred,w,h,3)}
+  const cx=w/2,cy=h/2,maxDist=Math.hypot(cx,cy);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(data[i+3]===0)continue;
+   let r=data[i]*expMul,g=data[i+1]*expMul,b=data[i+2]*expMul;
+   const lum=(0.2126*r+0.7152*g+0.0722*b)/255;
+   const hi=(p.highlights||0)/100*Math.pow(lum,2)*90;
+   const sh=(p.shadows||0)/100*Math.pow(1-lum,2)*90;
+   r+=hi+sh;g+=hi+sh;b+=hi+sh;
+   r+=(p.temp||0)*0.55;b-=(p.temp||0)*0.55;g+=(p.tint||0)*0.35;
+   const avg=(r+g+b)/3,vib=(p.vibrance||0)/100*(1-Math.abs(avg-128)/160);
+   r=avg+(r-avg)*(1+vib);g=avg+(g-avg)*(1+vib);b=avg+(b-avg)*(1+vib);
+   if(blurred){const c=(p.clarity||0)/100*0.9;
+    r+=(r-blurred[i])*c;g+=(g-blurred[i+1])*c;b+=(b-blurred[i+2])*c}
+   if(p.fade){const f=(p.fade||0)/100;r=r*(1-f*0.35)+f*42;g=g*(1-f*0.35)+f*42;b=b*(1-f*0.35)+f*42}
+   if(p.vignette){const d=Math.hypot(x-cx,y-cy)/maxDist;
+    const v=1-Math.max(0,(p.vignette||0)/100)*Math.pow(Math.max(0,d-0.45),2)*1.7;
+    r*=v;g*=v;b*=v}
+   if(p.grain){const n=(Math.random()-0.5)*(p.grain||0)*0.9;r+=n;g+=n;b+=n}
+   data[i]=clamp(r);data[i+1]=clamp(g);data[i+2]=clamp(b)}}
+ const sliderValues=()=>{const p={};for(const[k]of SLIDERS)p[k]=Number($('#ph-'+k).value);return p};
+ function previewAdjustments(){const p=sliderValues();
+  const bright=1+p.exposure/220,contrast=1+(p.clarity+p.highlights-p.shadows)/420;
+  const sat=1+p.vibrance/110,sepia=Math.max(0,p.temp)/260;
+  canvas.style.filter='brightness('+bright.toFixed(3)+') contrast('+contrast.toFixed(3)+') saturate('+sat.toFixed(3)+') sepia('+sepia.toFixed(3)+')'}
+ for(const[k]of SLIDERS){const input=$('#ph-'+k);
+  input.addEventListener('input',()=>{$('#ph-'+k+'-v').textContent=input.value;previewAdjustments()})}
+ function resetSliders(){for(const[k]of SLIDERS){$('#ph-'+k).value=0;$('#ph-'+k+'-v').textContent='0'}canvas.style.filter=''}
+ $('#phReset').addEventListener('click',resetSliders);
+ $('#phApply').addEventListener('click',()=>{const p=sliderValues();
+  if(Object.values(p).every(v=>v===0)){toast('滑桿都是 0，沒有可套用的調整');return}
+  canvas.style.filter='';editLayer((d,w,h)=>applyAdjustments(d,w,h,p),'已套用修圖調整');resetSliders()});
+ $('#phEnhance').addEventListener('click',()=>editLayer((d,w,h)=>{
+  autoLevelsData(d);applyAdjustments(d,w,h,{vibrance:28,clarity:32,shadows:14,highlights:-10});
+  convolve(d,w,h,[0,-1,0,-1,5,-1,0,-1,0])},'已一鍵增強'));
+ function autoLevelsData(data){const mins=[255,255,255],maxs=[0,0,0];
+  for(let i=0;i<data.length;i+=4){if(data[i+3]<128)continue;
+   for(let c=0;c<3;c++){if(data[i+c]<mins[c])mins[c]=data[i+c];if(data[i+c]>maxs[c])maxs[c]=data[i+c]}}
+  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++){
+   const range=Math.max(1,maxs[c]-mins[c]);data[i+c]=clamp((data[i+c]-mins[c])*255/range)}}
+ $('#phAutoLevels').addEventListener('click',()=>editLayer(d=>autoLevelsData(d),'已自動色階'));
+ $('#phWhiteBalance').addEventListener('click',()=>editLayer(d=>{
+  let sr=0,sg=0,sb=0,n=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;sr+=d[i];sg+=d[i+1];sb+=d[i+2];n++}
+  if(!n)return;const avg=(sr+sg+sb)/(3*n),kr=avg/Math.max(1,sr/n),kg=avg/Math.max(1,sg/n),kb=avg/Math.max(1,sb/n);
+  for(let i=0;i<d.length;i+=4){d[i]=clamp(d[i]*kr);d[i+1]=clamp(d[i+1]*kg);d[i+2]=clamp(d[i+2]*kb)}},'已自動白平衡'));
+ $('#phEqualize').addEventListener('click',()=>editLayer(d=>{
+  const hist=new Array(256).fill(0);let n=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;hist[Math.round(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])]++;n++}
+  if(!n)return;const cdf=new Array(256);let acc=0;
+  for(let i=0;i<256;i++){acc+=hist[i];cdf[i]=acc/n*255}
+  for(let i=0;i<d.length;i+=4){const lum=Math.round(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]);
+   if(lum===0)continue;const ratio=cdf[lum]/lum;
+   d[i]=clamp(d[i]*ratio);d[i+1]=clamp(d[i+1]*ratio);d[i+2]=clamp(d[i+2]*ratio)}},'已直方圖均衡'));
+ const EFFECTS={
+  gray:d=>{for(let i=0;i<d.length;i+=4){const v=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];d[i]=d[i+1]=d[i+2]=v}},
+  sepia:d=>{for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];
+   d[i]=clamp(r*.393+g*.769+b*.189);d[i+1]=clamp(r*.349+g*.686+b*.168);d[i+2]=clamp(r*.272+g*.534+b*.131)}},
+  invert:d=>{for(let i=0;i<d.length;i+=4){if(d[i+3]===0)continue;d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2]}},
+  posterize:d=>{const levels=5;for(let i=0;i<d.length;i+=4)for(let c=0;c<3;c++)
+   d[i+c]=Math.round(d[i+c]/255*(levels-1))/(levels-1)*255},
+  threshold:d=>{for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;
+   const v=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])>128?255:0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}},
+  edge:(d,w,h)=>{EFFECTS.gray(d);convolve(d,w,h,[-1,-1,-1,-1,8,-1,-1,-1,-1])},
+  emboss:(d,w,h)=>convolve(d,w,h,[-2,-1,0,-1,1,1,0,1,2],1,128),
+  sharpen:(d,w,h)=>convolve(d,w,h,[0,-1,0,-1,5,-1,0,-1,0]),
+  denoise:(d,w,h)=>{const src=new Uint8ClampedArray(d);blurData(d,w,h,1);
+   for(let i=0;i<d.length;i++)d[i]=src[i]*0.45+d[i]*0.55},
+  blur:(d,w,h)=>blurData(d,w,h,3),
+  mosaic:(d,w,h)=>{const block=Math.max(4,Math.round(Math.min(w,h)/48)),src=new Uint8ClampedArray(d);
+   for(let y=0;y<h;y+=block)for(let x=0;x<w;x+=block){
+    let r=0,g=0,b=0,a=0,n=0;
+    for(let yy=y;yy<Math.min(h,y+block);yy++)for(let xx=x;xx<Math.min(w,x+block);xx++){
+     const i=(yy*w+xx)*4;r+=src[i];g+=src[i+1];b+=src[i+2];a+=src[i+3];n++}
+    for(let yy=y;yy<Math.min(h,y+block);yy++)for(let xx=x;xx<Math.min(w,x+block);xx++){
+     const i=(yy*w+xx)*4;d[i]=r/n;d[i+1]=g/n;d[i+2]=b/n;d[i+3]=a/n}}},
+  border:(d,w,h)=>{const t=Math.max(4,Math.round(Math.min(w,h)*0.03));
+   const n=parseInt(A.color.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(x<t||y<t||x>=w-t||y>=h-t){
+    const i=(y*w+x)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255}}}
+ };
+ photoSection.addEventListener('click',e=>{const b=e.target.closest('[data-ph-effect]');
+  if(b)editLayer(EFFECTS[b.dataset.phEffect],'已套用「'+b.textContent+'」')});
+ /* 裁切 / 旋轉 / 尺寸：整張畫布 */
+ async function transformCanvas(newW,newH,draw,label){
+  const project=A.serialize();const layers=[];
+  for(const layer of project.layers){
+   const c=document.createElement('canvas');c.width=newW;c.height=newH;const ctx=c.getContext('2d');
+   if(layer.data){const img=new Image();await new Promise(r=>{img.onload=r;img.onerror=r;img.src=layer.data});
+    if(img.naturalWidth)draw(ctx,img)}
+   layers.push({...layer,data:c.toDataURL('image/png')})}
+  await A.loadProject({...project,width:newW,height:newH,layers});toast(label)}
+ photoSection.addEventListener('click',e=>{const b=e.target.closest('[data-ph-crop]');if(!b)return;
+  const[rw,rh]=b.dataset.phCrop.split(':').map(Number),target=rw/rh,cur=A.artW/A.artH;
+  let w=A.artW,h=A.artH;if(cur>target)w=Math.round(h*target);else h=Math.round(w/target);
+  if(w===A.artW&&h===A.artH){toast('目前已是 '+b.dataset.phCrop+' 比例');return}
+  const ox=Math.round((A.artW-w)/2),oy=Math.round((A.artH-h)/2);
+  transformCanvas(w,h,(ctx,img)=>ctx.drawImage(img,ox,oy,w,h,0,0,w,h),'已裁切為 '+b.dataset.phCrop+'（'+w+'×'+h+'）')});
+ $('#phRotateL').addEventListener('click',()=>transformCanvas(A.artH,A.artW,(ctx,img)=>{
+  ctx.translate(0,A.artW);ctx.rotate(-Math.PI/2);ctx.drawImage(img,0,0)},'已向左旋轉 90°'));
+ $('#phRotateR').addEventListener('click',()=>transformCanvas(A.artH,A.artW,(ctx,img)=>{
+  ctx.translate(A.artH,0);ctx.rotate(Math.PI/2);ctx.drawImage(img,0,0)},'已向右旋轉 90°'));
+ $('#phScaleDown').addEventListener('click',()=>{const w=Math.max(8,Math.round(A.artW/2)),h=Math.max(8,Math.round(A.artH/2));
+  transformCanvas(w,h,(ctx,img)=>{ctx.imageSmoothingEnabled=true;ctx.drawImage(img,0,0,w,h)},'已縮小為 '+w+'×'+h)});
+ $('#phScaleUp').addEventListener('click',()=>{const w=Math.min(4000,A.artW*2),h=Math.min(4000,A.artH*2);
+  transformCanvas(w,h,(ctx,img)=>{ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,w,h)},'已放大為 '+w+'×'+h)});
+
+ /* ---------- 點陣 → 向量（量化 + 輪廓描圖） ---------- */
+ /* TRACE-START 純函式，可獨立測試 */
+ function quantizeColors(data,maxColors){
+  const counts=new Map();
+  for(let i=0;i<data.length;i+=4){if(data[i+3]<128)continue;
+   const key=(data[i]<<16)|(data[i+1]<<8)|data[i+2];counts.set(key,(counts.get(key)||0)+1)}
+  let colors=[...counts.entries()].map(([k,n])=>({rgb:[(k>>16)&255,(k>>8)&255,k&255],n}));
+  if(colors.length>maxColors){
+   let boxes=[colors];
+   while(boxes.length<maxColors){let bi=-1,brange=-1,bch=0;
+    boxes.forEach((box,i)=>{if(box.length<2)return;for(let ch=0;ch<3;ch++){
+     let mn=255,mx=0;for(const c of box){if(c.rgb[ch]<mn)mn=c.rgb[ch];if(c.rgb[ch]>mx)mx=c.rgb[ch]}
+     if(mx-mn>brange){brange=mx-mn;bi=i;bch=ch}}});
+    if(bi<0)break;const box=boxes.splice(bi,1)[0].sort((a,b)=>a.rgb[bch]-b.rgb[bch]);
+    const total=box.reduce((s,c)=>s+c.n,0);let acc=0,mid=0;
+    while(mid<box.length-1&&acc<total/2)acc+=box[mid++].n;
+    boxes.push(box.slice(0,Math.max(1,mid)),box.slice(Math.max(1,mid)))}
+   colors=boxes.filter(b=>b.length).map(box=>{
+    const total=box.reduce((s,c)=>s+c.n,0),sum=[0,0,0];
+    for(const c of box)for(let ch=0;ch<3;ch++)sum[ch]+=c.rgb[ch]*c.n;
+    return{rgb:sum.map(v=>Math.round(v/total)),n:total}})}
+  return colors.map(c=>c.rgb)}
+ function traceMask(mask,w,h){
+  const edges=new Map();const key=(x,y)=>x+','+y;
+  const add=(x1,y1,x2,y2)=>{const k=key(x1,y1);if(!edges.has(k))edges.set(k,[]);edges.get(k).push([x2,y2])};
+  const filled=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&mask[y*w+x];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!mask[y*w+x])continue;
+   if(!filled(x,y-1))add(x,y,x+1,y);
+   if(!filled(x+1,y))add(x+1,y,x+1,y+1);
+   if(!filled(x,y+1))add(x+1,y+1,x,y+1);
+   if(!filled(x-1,y))add(x,y+1,x,y)}
+  const loops=[];
+  while(edges.size){
+   const startKey=edges.keys().next().value;
+   const[sx,sy]=startKey.split(',').map(Number);
+   const loop=[[sx,sy]];let cx=sx,cy=sy,prevDir=null,guard=0;
+   while(guard++<1000000){
+    const outs=edges.get(key(cx,cy));if(!outs||!outs.length)break;
+    let idx=0;
+    if(prevDir&&outs.length>1){ /* 優先右轉，讓相接的輪廓分開 */
+     const dirs=outs.map(([nx,ny])=>[nx-cx,ny-cy]);
+     const right=[-prevDir[1],prevDir[0]],straight=prevDir,left=[prevDir[1],-prevDir[0]];
+     const order=[right,straight,left];
+     for(const want of order){const found=dirs.findIndex(d=>d[0]===want[0]&&d[1]===want[1]);
+      if(found>=0){idx=found;break}}}
+    const[nx,ny]=outs.splice(idx,1)[0];
+    if(!outs.length)edges.delete(key(cx,cy));
+    prevDir=[nx-cx,ny-cy];cx=nx;cy=ny;
+    if(cx===sx&&cy===sy)break;
+    loop.push([cx,cy])}
+   if(loop.length>=3)loops.push(loop)}
+  return loops}
+ function simplifyLoop(points,tolerance){
+  let pts=points.filter((p,i)=>{const prev=points[(i-1+points.length)%points.length],
+   next=points[(i+1)%points.length];
+   return!((prev[0]===p[0]&&p[0]===next[0])||(prev[1]===p[1]&&p[1]===next[1]))});
+  if(tolerance>0&&pts.length>3){
+   const keep=new Array(pts.length).fill(false);
+   const distToSeg=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+    if(!len2)return Math.hypot(p[0]-a[0],p[1]-a[1]);
+    let t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len2;t=Math.max(0,Math.min(1,t));
+    return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy))};
+   const chain=[...pts,pts[0]];
+   const stack=[[0,chain.length-1]];keep[0]=true;
+   while(stack.length){const[a,b]=stack.pop();let maxD=0,maxI=-1;
+    for(let i=a+1;i<b;i++){const d=distToSeg(chain[i],chain[a],chain[b]);
+     if(d>maxD){maxD=d;maxI=i}}
+    if(maxD>tolerance&&maxI>0){keep[maxI%pts.length]=true;stack.push([a,maxI],[maxI,b])}}
+   pts=pts.filter((_,i)=>keep[i])}
+  return pts}
+ function rasterToSVG(data,w,h,options={}){
+  const maxColors=options.colors||16,tolerance=options.smooth===undefined?0.7:options.smooth;
+  const palette=quantizeColors(data,maxColors);
+  const cache=new Map();
+  const nearest=(r,g,b)=>{const key=(r<<16)|(g<<8)|b;let hit=cache.get(key);
+   if(hit!==undefined)return hit;let best=0,bd=1e18;
+   palette.forEach((c,i)=>{const d=(r-c[0])**2+(g-c[1])**2+(b-c[2])**2;
+    if(d<bd){bd=d;best=i}});cache.set(key,best);return best};
+  const indexMap=new Int16Array(w*h).fill(-1);
+  for(let p=0,i=0;p<w*h;p++,i+=4)if(data[i+3]>=128)indexMap[p]=nearest(data[i],data[i+1],data[i+2]);
+  let paths='',pathCount=0,pointCount=0;
+  palette.forEach((color,ci)=>{
+   const mask=new Uint8Array(w*h);let any=false;
+   for(let p=0;p<w*h;p++)if(indexMap[p]===ci){mask[p]=1;any=true}
+   if(!any)return;
+   const loops=traceMask(mask,w,h);let d='';
+   for(const loop of loops){const pts=simplifyLoop(loop,tolerance);
+    if(pts.length<3)continue;pathCount++;pointCount+=pts.length;
+    d+='M'+pts.map(p=>p[0]+' '+p[1]).join('L')+'Z'}
+   if(d)paths+='<path fill="rgb('+color[0]+','+color[1]+','+color[2]+')" fill-rule="evenodd" d="'+d+'"/>'});
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'">'+paths+'</svg>';
+  return{svg,colors:palette.length,paths:pathCount,points:pointCount}}
+ /* TRACE-END */
+ let lastSVG='';
+ function showPreview(html,stats){const box=$('#cvPreview');box.style.display='block';box.innerHTML=html;
+  $('#cvStats').textContent=stats}
+ $('#cvToVector').addEventListener('click',()=>{
+  A.render();const detail=Number($('#cvDetail').value);
+  const scale=Math.min(1,detail/Math.max(A.artW,A.artH));
+  const w=Math.max(1,Math.round(A.artW*scale)),h=Math.max(1,Math.round(A.artH*scale));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(canvas,0,0,w,h);
+  const data=ctx.getImageData(0,0,w,h).data;
+  const result=rasterToSVG(data,w,h,{colors:Number($('#cvColors').value),smooth:Number($('#cvSmooth').value)});
+  lastSVG=result.svg;
+  download(new Blob([lastSVG],{type:'image/svg+xml'}),docName()+'-向量.svg');
+  showPreview(lastSVG,'點陣 → 向量完成：'+w+'×'+h+' 描圖，'+result.colors+' 色，'+result.paths+' 條輪廓路徑，'+result.points+' 個節點，SVG '+(new Blob([lastSVG]).size/1024).toFixed(1)+' KB（已下載）');
+  toast('已轉換為向量 SVG 並下載')});
+ $('#cvCopySvg').addEventListener('click',async()=>{
+  if(!lastSVG){toast('先按「點陣圖 → 向量圖」產生 SVG');return}
+  try{await navigator.clipboard.writeText(lastSVG);toast('SVG 程式碼已複製')}
+  catch(e){toast('此瀏覽器不支援複製，請用下載的 SVG 檔')}});
+ /* ---------- 向量 → 點陣 ---------- */
+ function svgToRaster(svgText,toLayer){
+  const outW=Number($('#cvOutWidth').value);
+  const blob=new Blob([svgText],{type:'image/svg+xml'}),url=URL.createObjectURL(blob);
+  const img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(url);
+   const iw=img.naturalWidth||512,ih=img.naturalHeight||512;
+   const w=outW,h=Math.max(1,Math.round(outW*ih/iw));
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   c.getContext('2d').drawImage(img,0,0,w,h);
+   if(toLayer){if(A.active.locked){toast('目前圖層已鎖定');return}
+    A.save();const ctx=A.active.ctx;ctx.save();ctx.setTransform(1,0,0,1,0,0);
+    const s=Math.min(A.artW/w,A.artH/h);
+    ctx.drawImage(c,(A.artW-w*s)/2,(A.artH-h*s)/2,w*s,h*s);ctx.restore();
+    A.render();A.persist();toast('SVG 已轉入目前圖層')}
+   else{c.toBlob(b=>{if(b)download(b,docName()+'-點陣-'+w+'x'+h+'.png')},'image/png');
+    toast('已轉換為點陣 PNG '+w+'×'+h+' 並下載')}
+   showPreview('<img alt="向量轉點陣預覽" src="'+c.toDataURL('image/png')+'">',
+    '向量 → 點陣完成：輸出 '+w+'×'+h+' px PNG')};
+  img.onerror=()=>{URL.revokeObjectURL(url);toast('SVG 讀取失敗，請確認檔案格式')};
+  img.src=url}
+ let svgToLayerMode=false;
+ $('#cvToRaster').addEventListener('click',()=>{svgToLayerMode=false;$('#cvSvgFile').click()});
+ $('#cvRasterToLayer').addEventListener('click',()=>{svgToLayerMode=true;$('#cvSvgFile').click()});
+ $('#cvSvgFile').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';
+  if(!file)return;file.text().then(text=>svgToRaster(text,svgToLayerMode))});
+ $('#cvPasteSvg').addEventListener('click',()=>{
+  const text=prompt('貼上 SVG 程式碼（<svg ...>...</svg>）','');
+  if(text&&text.includes('<svg'))svgToRaster(text,false);
+  else if(text)toast('內容看起來不是 SVG 程式碼')});
+ $('#cvSvgToLayer').addEventListener('click',()=>{
+  if(!lastSVG){toast('先按「點陣圖 → 向量圖」產生 SVG');return}
+  svgToRaster(lastSVG,true)});
+
+ /* ================= 收納列表分組 ================= */
+ const groupState=(()=>{try{return JSON.parse(localStorage.getItem('solov-groups-v1')||'{}')}catch(e){return{}}})();
+ function persistGroups(){try{localStorage.setItem('solov-groups-v1',JSON.stringify(groupState))}catch(e){}}
+ function wrapSubgroups(container,defaultOpen){
+  if(!container)return;let current=null;
+  for(const child of[...container.children]){
+   if(child.classList&&(child.classList.contains('pixel-subtitle')||child.classList.contains('advanced-subtitle'))){
+    const title=child.textContent.trim();
+    const details=document.createElement('details');details.className='subgroup';
+    details.open=groupState['sub:'+title]!==undefined?groupState['sub:'+title]:defaultOpen.includes(title);
+    const summary=document.createElement('summary');summary.textContent=title;
+    const body=document.createElement('div');body.className='subgroup-body';
+    details.append(summary,body);container.insertBefore(details,child);child.remove();
+    details.addEventListener('toggle',()=>{groupState['sub:'+title]=details.open;persistGroups()});
+    current=details;
+    continue}
+   if(current&&(child.id==='pixelExtraUI'||child.classList.contains('pixel-hint'))){current=null;continue}
+   if(current)current.querySelector('.subgroup-body').append(child)}}
+ wrapSubgroups($('#pixelBody'),['經典色票','動畫影格']);
+ wrapSubgroups($('#pixelExtraUI'),[]);
+ const GROUP_DEFS=[
+  [s=>s.classList.contains('tools-group'),'工具 TOOLS',true],
+  [s=>!!s.querySelector('#swatches'),'色彩 COLOUR',true],
+  [s=>!!s.querySelector('#size'),'筆刷 BRUSH',true],
+  [s=>s.classList.contains('filter-tools'),'後製 FILTERS',false],
+  [s=>!!s.querySelector('#undo'),'編輯 HISTORY',false],
+  [s=>s.classList.contains('layer-manager'),'圖層 LAYERS',true],
+  [s=>s.classList.contains('pixel-section'),'像素畫 PIXEL STUDIO',false],
+  [s=>s.classList.contains('photo-section'),'修圖 PHOTO',false],
+  [s=>s.classList.contains('convert-section'),'點陣 ⇄ 向量 CONVERT',false],
+  [s=>s.classList.contains('advanced-section'),'進階工具 STUDIO+',false]
+ ];
+ const bar=document.createElement('div');bar.className='group-bar';
+ bar.innerHTML='<span>工具收納</span><button type="button" id="groupsOpenAll">全部展開</button><button type="button" id="groupsCloseAll">全部收合</button>';
+ sidebar.insertBefore(bar,sidebar.firstChild);
+ for(const section of[...sidebar.querySelectorAll(':scope > section')]){
+  const def=GROUP_DEFS.find(([test])=>test(section));
+  const title=def?def[1]:((section.querySelector('h2,.group-title')||{}).textContent||'工具').trim();
+  const details=document.createElement('details');
+  details.className='group '+section.className;details.dataset.group=title;
+  details.open=groupState[title]!==undefined?groupState[title]:(def?def[2]:false);
+  const summary=document.createElement('summary');
+  const label=document.createElement('span');label.textContent=title;
+  const count=document.createElement('span');count.className='group-count';
+  const btnCount=section.querySelectorAll('button').length;
+  count.textContent=btnCount?btnCount+' 個按鈕':'';
+  summary.append(label,count);
+  const body=document.createElement('div');body.className='group-body';
+  while(section.firstChild)body.append(section.firstChild);
+  $$('h2,.group-title',body).forEach(el=>{el.style.display='none'});
+  details.append(summary,body);section.replaceWith(details);
+  details.addEventListener('toggle',()=>{groupState[title]=details.open;persistGroups()})}
+ $('#groupsOpenAll').addEventListener('click',()=>{
+  $$('details.group,details.subgroup',sidebar).forEach(d=>{d.open=true});
+  for(const k of Object.keys(groupState))groupState[k]=true;persistGroups()});
+ $('#groupsCloseAll').addEventListener('click',()=>{
+  $$('details.group,details.subgroup',sidebar).forEach(d=>{d.open=false});
+  for(const k of Object.keys(groupState))groupState[k]=false;persistGroups()});
+
+ window.solovPhoto={applyAdjustments,convolve,blurData,autoLevelsData,effects:EFFECTS};
+ window.solovConvert={quantizeColors,traceMask,simplifyLoop,rasterToSVG,svgToRaster,
+  get lastSVG(){return lastSVG}};
+})();
+</script>
+
+<script>
 if('serviceWorker' in navigator && location.protocol==='https:'){
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }

@@ -39,6 +39,102 @@
     .layer-manager{border-top:1px solid var(--line);padding-top:14px;min-width:0}.layer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.layer-header .group-title{margin:0}.new-layer{min-height:32px;padding:0 9px;border:1px solid #d9e2d8;border-radius:5px;background:#f3f6f1;color:var(--green);font-size:10px;cursor:pointer}.layer-list{display:flex;flex-direction:column;gap:4px;max-height:168px;overflow:auto;padding:1px 2px 2px 1px}.layer-row{display:grid;grid-template-columns:26px minmax(0,1fr) 25px 25px 25px 25px;align-items:center;gap:3px;padding:4px;border:1px solid transparent;border-radius:6px;background:#f8f8f4}.layer-row.active{background:#edf2eb;border-color:#dce7db}.layer-row button{height:27px;min-width:0;border:0;border-radius:4px;background:transparent;color:#73796f;cursor:pointer;font-size:11px}.layer-row button:hover:not(:disabled){background:#e6e9e2;color:var(--green)}.layer-row button:disabled{opacity:.32;cursor:not-allowed}.layer-row .layer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:0 4px;color:#444a42;font-size:10px}.layer-row .layer-name[aria-pressed=true]{font-weight:650;color:var(--green)}.layer-settings{display:grid;grid-template-columns:1fr 1fr;gap:4px 11px;margin-top:11px}.layer-opacity-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;color:#74796f;font-size:10px}.layer-opacity-head output{color:var(--green);font-variant-numeric:tabular-nums}.layer-opacity{grid-column:1/-1;margin:0}.blend-label{align-self:center;color:#74796f;font-size:10px}.layer-settings select{width:100%;min-height:34px;border:1px solid var(--line);border-radius:5px;background:#fffefa;color:#50574f;font-size:10px;padding:0 5px}
     @media(max-width:820px){.sidebar .layer-manager{grid-column:1/-1}.layer-list{max-height:118px}.layer-row{min-height:36px}.layer-row button{height:32px}}
   </style>
+<style id="layout-compact">
+/* ===== 緊湊排版 v2.2：縮小按鈕間距與區塊留白，側欄固定捲動 ===== */
+body .app{max-width:1560px;padding:0 24px 24px}
+body header{height:62px}
+body .brand{gap:10px}
+body .mark{width:32px;height:32px;font-size:19px}
+body .header-right{gap:12px}
+body .export{padding:9px 15px}
+body .intro{padding:24px 0 16px}
+body .eyebrow{margin-bottom:7px}
+body .intro h1{font-size:clamp(23px,2.6vw,32px)}
+body .intro p{margin-top:7px}
+body .studio{grid-template-columns:268px minmax(0,1fr);gap:16px;align-items:start}
+body .sidebar{padding:15px 14px;gap:15px;border-radius:12px;position:sticky;top:14px;
+ max-height:calc(100svh - 28px);overflow-y:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:#c9cdc2 transparent}
+body .sidebar::-webkit-scrollbar{width:5px}
+body .sidebar::-webkit-scrollbar-thumb{background:#c9cdc2;border-radius:99px}
+body .group-title{margin:0 0 8px 1px}
+body .tool-list{gap:5px}
+body .tool{height:52px;gap:4px;border-radius:6px}
+body .tool svg{width:18px;height:18px}
+body .color-row{gap:6px}
+body .swatch{width:23px;height:23px}
+body .custom-color{width:25px;height:25px}
+body .range-head{margin-bottom:6px}
+body .range-labels{margin-top:3px}
+body .opacity-row{margin-top:10px}
+body .history{gap:5px}
+body .icon-btn{height:34px;gap:5px}
+body .tip{padding:10px;line-height:1.6}
+body .filter-open{height:36px}
+body .layer-manager{padding-top:10px}
+body .layer-header{margin-bottom:6px}
+body .new-layer{min-height:28px;padding:0 8px}
+body .layer-list{gap:3px;max-height:150px}
+body .layer-row{padding:3px;gap:2px}
+body .layer-settings{gap:3px 9px;margin-top:8px}
+body .layer-settings select{min-height:30px}
+body .workspace{position:sticky;top:14px}
+body .canvas-top{height:38px}
+body .canvas-actions{gap:7px}
+body .canvas-frame{height:min(76svh,860px);border-radius:10px}
+body .canvas-foot{padding-top:8px}
+body .zoom-controls{gap:3px}
+body .zoom-controls button{min-width:28px;height:28px}
+body footer{margin-top:20px;padding-top:12px}
+/* 進階工具與像素工作室（JS 注入的樣式，用更高特異性覆蓋） */
+body .advanced-section,body .pixel-section{padding-top:11px}
+body .advanced-section h2,body .pixel-section h2{margin:0 0 8px}
+body .advanced-tools,body .pixel-tools{gap:4px}
+body .advanced-tools button,body .adv-actions button,body .palette-actions button,
+body .project-actions button,body .pixel-tools button,body .pixel-actions button,
+body .pixel-presets button{min-height:32px;padding:3px;border-radius:5px}
+body .adv-actions,body .palette-actions,body .project-actions,
+body .pixel-actions{gap:4px;margin-top:6px}
+body .pixel-presets{gap:4px;margin-top:5px}
+body .adv-controls,body .pixel-controls{gap:6px 8px;margin-top:8px}
+body .adv-controls select,body .adv-controls input[type=number],
+body .pixel-controls select,body .pixel-controls input[type=number]{min-height:31px}
+body .feature-row,body .pixel-row{min-height:27px;gap:6px}
+body .feature-divider{margin:7px 0}
+body .advanced-subtitle,body .pixel-subtitle{margin:9px 0 3px}
+body .palette-list{gap:5px;margin:6px 0}
+body .saved-color{width:23px;height:23px}
+body .project-list{gap:3px;margin:5px 0;max-height:108px}
+body .project-item{padding:5px;gap:6px}
+body .pixel-toggle{min-height:38px}
+body .pixel-body{margin-top:8px}
+body .pixel-palette{gap:3px;margin:6px 0}
+body .pixel-swatch{min-height:18px}
+body .pixel-frames{gap:5px;padding:4px 1px;min-height:54px}
+body .pixel-hint{margin-top:7px;line-height:1.6}
+@media(max-width:820px){
+ body .app{padding:0 14px max(16px,env(safe-area-inset-bottom))}
+ body header{height:56px}
+ body .intro{padding:16px 0 12px}
+ body .studio{display:flex;flex-direction:column;gap:10px}
+ body .sidebar{position:static;max-height:none;overflow:visible;padding:11px;gap:9px}
+ body .workspace{position:static;width:100%}
+ body .tool{height:48px}
+ body .advanced-tools button,body .adv-actions button,body .palette-actions button,
+ body .project-actions button,body .pixel-tools button,body .pixel-actions button,
+ body .pixel-presets button{min-height:40px}
+ body .canvas-frame{height:54svh}
+ body footer{margin-top:14px}
+}
+@media(max-width:480px){
+ body .app{padding:0 10px max(12px,env(safe-area-inset-bottom))}
+ body header{height:52px}
+ body .intro{padding:12px 0 10px}
+ body .sidebar{padding:9px;gap:7px}
+ body .tool{height:46px}
+ body .canvas-frame{height:48svh}
+}
+</style>
 </head>
 <body>
   <div class="app">

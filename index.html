@@ -1243,7 +1243,10 @@ body .pixel-hint{margin-top:7px;line-height:1.6}
  function layerImageData(){try{return A.active.ctx.getImageData(0,0,A.artW,A.artH)}catch(e){toast('目前瀏覽器無法讀取畫布像素');return null}}
  function putLayerImageData(im){const ctx=A.active.ctx;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(im,0,0);ctx.restore();A.render();A.persist()}
  function editLayer(fn,label){if(A.active.locked){toast('目前圖層已鎖定');return}
-  const im=layerImageData();if(!im)return;A.save();fn(im.data,im.width,im.height);putLayerImageData(im);if(label)toast(label)}
+  const im=layerImageData();if(!im)return;
+  let opaque=0;for(let i=3;i<im.data.length;i+=16)if(im.data[i]>0)opaque++;
+  if(!opaque){toast('目前圖層是空白的，請先切換到有內容的圖層再修圖');return}
+  A.save();fn(im.data,im.width,im.height);putLayerImageData(im);if(label)toast(label)}
  function convolve(data,w,h,kernel,divisor=1,offset=0){
   const src=new Uint8ClampedArray(data),k=Math.sqrt(kernel.length),half=Math.floor(k/2);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,g=0,b=0;
@@ -1345,7 +1348,7 @@ body .pixel-hint{margin-top:7px;line-height:1.6}
    for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(x<t||y<t||x>=w-t||y>=h-t){
     const i=(y*w+x)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255}}}
  };
- photoSection.addEventListener('click',e=>{const b=e.target.closest('[data-ph-effect]');
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ph-effect]');
   if(b)editLayer(EFFECTS[b.dataset.phEffect],'已套用「'+b.textContent+'」')});
  /* 裁切 / 旋轉 / 尺寸：整張畫布 */
  async function transformCanvas(newW,newH,draw,label){
@@ -1356,7 +1359,7 @@ body .pixel-hint{margin-top:7px;line-height:1.6}
     if(img.naturalWidth)draw(ctx,img)}
    layers.push({...layer,data:c.toDataURL('image/png')})}
   await A.loadProject({...project,width:newW,height:newH,layers});toast(label)}
- photoSection.addEventListener('click',e=>{const b=e.target.closest('[data-ph-crop]');if(!b)return;
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ph-crop]');if(!b)return;
   const[rw,rh]=b.dataset.phCrop.split(':').map(Number),target=rw/rh,cur=A.artW/A.artH;
   let w=A.artW,h=A.artH;if(cur>target)w=Math.round(h*target);else h=Math.round(w/target);
   if(w===A.artW&&h===A.artH){toast('目前已是 '+b.dataset.phCrop+' 比例');return}
@@ -1570,11 +1573,9 @@ body .pixel-hint{margin-top:7px;line-height:1.6}
   details.append(summary,body);section.replaceWith(details);
   details.addEventListener('toggle',()=>{groupState[title]=details.open;persistGroups()})}
  $('#groupsOpenAll').addEventListener('click',()=>{
-  $$('details.group,details.subgroup',sidebar).forEach(d=>{d.open=true});
-  for(const k of Object.keys(groupState))groupState[k]=true;persistGroups()});
+  $$('details.group',sidebar).forEach(d=>{d.open=true;groupState[d.dataset.group]=true});persistGroups()});
  $('#groupsCloseAll').addEventListener('click',()=>{
-  $$('details.group,details.subgroup',sidebar).forEach(d=>{d.open=false});
-  for(const k of Object.keys(groupState))groupState[k]=false;persistGroups()});
+  $$('details.group',sidebar).forEach(d=>{d.open=false;groupState[d.dataset.group]=false});persistGroups()});
 
  window.solovPhoto={applyAdjustments,convolve,blurData,autoLevelsData,effects:EFFECTS};
  window.solovConvert={quantizeColors,traceMask,simplifyLoop,rasterToSVG,svgToRaster,

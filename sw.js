@@ -1,5 +1,5 @@
 /* 索洛夫製圖所 service worker — network-first，離線時用快取 */
-const CACHE = 'solov-studio-v8';
+const CACHE = 'solov-studio-v9';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
